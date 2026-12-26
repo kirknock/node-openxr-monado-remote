@@ -78,7 +78,7 @@ export class Simulator {
 
   /** Movement action (forward, yawLeft, ...) on hmd/left/right. */
   setInput(clientId, target, action, pressed) {
-    if (!TARGETS.includes(target) || !(action in ACTIONS)) return;
+    if (!TARGETS.includes(target) || !Object.hasOwn(ACTIONS, action)) return;
     const key = `${target}:${action}`;
     this.#hold(key, clientId, pressed);
     this.mov[target].setAction(action, this.holders.has(key));
@@ -100,7 +100,7 @@ export class Simulator {
       if (!set.delete(clientId) || set.size) continue;
       this.holders.delete(key);
       const [target, action] = key.split(':');
-      if (TARGETS.includes(target) && action in ACTIONS) this.mov[target].setAction(action, false);
+      if (TARGETS.includes(target) && Object.hasOwn(ACTIONS, action)) this.mov[target].setAction(action, false);
     }
   }
 

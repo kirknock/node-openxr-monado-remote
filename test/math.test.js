@@ -38,3 +38,13 @@ test('angular velocity of a yaw rotation', () => {
   near(w.y, 1, 1e-9);
   near(w.x, 0);
 });
+
+test('angular velocity is expressed in the base space', () => {
+  // pitching up while yawed 90° left rotates about the yawed X axis, which is -Z in the base space
+  const yawed = quatFromYXZ(Math.PI / 2, 0, 0);
+  const w = angularVelocity(yawed, quatFromYXZ(Math.PI / 2, 0.1, 0), 0.1);
+  const axis = quatMultVec(yawed, { x: 1, y: 0, z: 0 });
+  near(w.x, axis.x, 1e-9);
+  near(w.y, axis.y, 1e-9);
+  near(w.z, axis.z, 1e-9);
+});

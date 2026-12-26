@@ -91,13 +91,14 @@ export function poseMult(a, b) {
 export const clonePose = (p) => ({ orientation: { ...p.orientation }, position: { ...p.position } });
 
 /**
- * Angular velocity (rad/s) that rotates q1 into q2 over dt seconds.
+ * Angular velocity (rad/s) that rotates q1 into q2 over dt seconds, expressed in the base (tracking) space
+ * like OpenXR's XrSpaceVelocity::angularVelocity.
  * @param {Quat} q1 @param {Quat} q2 @param {number} dt
  * @returns {Vec3}
  */
 export function angularVelocity(q1, q2, dt) {
   const inv = { x: -q1.x, y: -q1.y, z: -q1.z, w: q1.w }; // unit quaternion inverse
-  let d = quatMul(inv, q2);
+  let d = quatMul(q2, inv); // world-frame delta: q2 = d * q1
   if (d.w < 0) d = { x: -d.x, y: -d.y, z: -d.z, w: -d.w };
   const vLen = Math.hypot(d.x, d.y, d.z);
   const theta = Math.atan2(vLen, d.w);

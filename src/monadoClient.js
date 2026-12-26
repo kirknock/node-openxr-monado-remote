@@ -86,8 +86,9 @@ export class MonadoClient extends EventEmitter {
     });
     socket.on('data', () => {}); // remote driver does not send anything we use
     socket.on('error', (err) => {
+      // log once per distinct error, not on every reconnect attempt
+      if (err.message !== this.error) console.warn(`Monado connection error: ${err.message}`);
       this.error = err.message;
-      console.warn(`Monado connection error: ${err.message}`);
     });
     socket.on('close', () => {
       if (this.socket !== socket) return;

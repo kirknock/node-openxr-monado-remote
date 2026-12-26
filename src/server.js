@@ -14,6 +14,7 @@ import { ACTIONS } from './movement.js';
 
 const PUBLIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const STATE_INTERVAL_MS = 66; // ~15 Hz UI updates
+const SAVE_DELAY_MS = 500; // coalesce settings writes while sliders move
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -40,7 +41,16 @@ export function startServer(options = {}) {
 
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
-    const rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname).replace(/^\/+/, '');
+    let rel;
+    try {
+      rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname).replace(/^\/+/, '');
+    } catch {
+      rel = null; // malformed %-escape
+    }
+    if (rel === null || rel.includes('\0')) {
+      res.writeHead(400).end();
+      return;
+    }
     const file = path.resolve(PUBLIC_DIR, rel);
     if (!file.startsWith(PUBLIC_DIR + path.sep)) {
       res.writeHead(403).end();
@@ -56,7 +66,9 @@ export function startServer(options = {}) {
     });
   });
 
-  const wss = new WebSocketServer({ server, path: '/ws' });
+  // Browsers let any page open a WebSocket to any host, so only accept the control page's own origin.
+  // Clients without an Origin header (not a browser) are allowed.
+  const wss = new WebSocketServer({ server, path: '/ws', verifyClient: ({ origin, req }) => sameOrigin(origin, req) });
   let nextClientId = 1;
 
   function fullState() {
@@ -76,10 +88,17 @@ export function startServer(options = {}) {
     for (const ws of wss.clients) if (ws.readyState === ws.OPEN) ws.send(msg);
   }
 
+  let saveTimer = null;
+  function saveSoon() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => saveSettings(config), SAVE_DELAY_MS);
+  }
+
   function handleMessage(id, msg) {
+    if (!msg || typeof msg !== 'object') return;
     switch (msg.type) {
       case 'input':
-        if (TARGETS.includes(msg.target) && msg.action in ACTIONS) sim.setInput(id, msg.target, msg.action, !!msg.pressed);
+        if (TARGETS.includes(msg.target) && Object.hasOwn(ACTIONS, msg.action)) sim.setInput(id, msg.target, msg.action, !!msg.pressed);
         break;
       case 'button':
         if (HANDS.includes(msg.hand) && BUTTONS.includes(msg.button)) sim.setButton(id, msg.hand, msg.button, !!msg.pressed);
@@ -97,7 +116,7 @@ export function startServer(options = {}) {
         config.monado.host = host;
         config.monado.port = port;
         if (typeof msg.autoReconnect === 'boolean') config.monado.autoReconnect = client.autoReconnect = msg.autoReconnect;
-        saveSettings(config);
+        saveSoon();
         client.connect(host, port);
         break;
       }
@@ -110,10 +129,10 @@ export function startServer(options = {}) {
       case 'settings': {
         for (const [k, v] of Object.entries(msg.values || {})) {
           const n = Number(v);
-          if (k in config.movement && Number.isFinite(n) && n >= 0 && n <= 10) config.movement[k] = n;
+          if (Object.hasOwn(config.movement, k) && Number.isFinite(n) && n >= 0 && n <= 10) config.movement[k] = n;
         }
         sim.applyMovementConfig(config.movement);
-        saveSettings(config);
+        saveSoon();
         break;
       }
       default:
@@ -162,6 +181,10 @@ export function startServer(options = {}) {
 
   function close() {
     clearInterval(stateTimer);
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveSettings(config);
+    }
     sim.stop();
     client.disconnect();
     for (const ws of wss.clients) ws.terminate();
@@ -170,4 +193,14 @@ export function startServer(options = {}) {
   }
 
   return { config, server, ready, close };
+}
+
+/** True when a browser Origin header names the host the request was sent to. */
+function sameOrigin(origin, req) {
+  if (!origin) return true;
+  try {
+    return new URL(origin).host === req.headers.host;
+  } catch {
+    return false;
+  }
 }

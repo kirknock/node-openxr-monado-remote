@@ -40,7 +40,7 @@ export class Movement {
   }
 
   setAction(action, pressed) {
-    if (!(action in ACTIONS)) return false;
+    if (!Object.hasOwn(ACTIONS, action)) return false;
     if (pressed) this.held.add(action);
     else this.held.delete(action);
     return true;

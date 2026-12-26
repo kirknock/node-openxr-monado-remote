@@ -149,6 +149,11 @@ function buildPanels() {
       );
     }
     card.append(el('pre', { className: 'readout', id: `readout-${p.id}` }));
+    // unlatching a panel releases what it toggled on (unless the global latch still holds it)
+    card.querySelector('.latch input').addEventListener('change', (e) => {
+      if (e.target.checked || $('#latch').checked) return;
+      for (const key of [...localPressed]) if (buttons.get(key).el.closest('.card') === card) press(key, false);
+    });
     root.append(card);
   }
 }
