@@ -1,5 +1,7 @@
 // Control page: hold-to-press buttons that replace remote-mndset's keyboard / mouse bindings.
 
+import { $, el, connect, send, initConnectionBar, renderConnection, fmt, poseText } from './common.js';
+
 const PANELS = [
   { id: 'hmd', title: 'HMD', mod: '', note: 'no modifier' },
   { id: 'left', title: 'Left controller', mod: 'LShift+', note: 'LShift' },
@@ -43,41 +45,10 @@ const SLIDERS = [
   ['rotationSpeed', 'Yaw / pitch button speed (mouse sensitivity)', 0, 5, 0.05],
 ];
 
-const $ = (sel) => document.querySelector(sel);
-const el = (tag, props = {}, ...children) => {
-  const e = Object.assign(document.createElement(tag), props);
-  for (const c of children) if (c != null) e.append(c);
-  return e;
-};
-
 /** key -> {el, msg} for every hold button */
 const buttons = new Map();
 /** keys currently pressed by this page */
 const localPressed = new Set();
-let ws;
-let state = null;
-
-// ---------------------------------------------------------------- WebSocket
-
-function connectWs() {
-  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  ws.onopen = () => {
-    $('#wsWarn').hidden = true;
-  };
-  ws.onmessage = (ev) => {
-    const msg = JSON.parse(ev.data);
-    if (msg.type === 'state') render(msg);
-  };
-  ws.onclose = () => {
-    $('#wsWarn').hidden = false;
-    localPressed.clear();
-    setTimeout(connectWs, 1000);
-  };
-}
-
-function send(msg) {
-  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
-}
 
 // ---------------------------------------------------------------- Hold buttons
 
@@ -161,11 +132,7 @@ function buildPanels() {
 // ---------------------------------------------------------------- Top bar & settings
 
 function buildControls() {
-  $('#connectBtn').addEventListener('click', () => {
-    const c = state?.connection;
-    if (c && (c.state !== 'disconnected' || c.wanted)) send({ type: 'disconnect' });
-    else send({ type: 'connect', host: $('#host').value, port: Number($('#port').value), autoReconnect: $('#autoReconnect').checked });
-  });
+  initConnectionBar();
   for (const b of document.querySelectorAll('#stickMode button')) {
     b.addEventListener('click', () => send({ type: 'stickMode', mode: b.dataset.mode }));
   }
@@ -198,30 +165,8 @@ function releaseAllLocal() {
 
 // ---------------------------------------------------------------- Rendering
 
-const fmt = (v) => (v >= 0 ? ' ' : '') + v.toFixed(3);
-const fmtA = (v) => v.toFixed(1).padStart(6);
-
-function poseText(p) {
-  return `pos  x${fmt(p.position.x)}  y${fmt(p.position.y)}  z${fmt(p.position.z)}\n` +
-    `rot  yaw${fmtA(p.yaw)}°  pitch${fmtA(p.pitch)}°  roll${fmtA(p.roll)}°`;
-}
-
 function render(s) {
-  state = s;
-  const c = s.connection;
-  $('#led').className = `led ${c.state}`;
-  $('#connText').textContent = c.state === 'connected'
-    ? `connected to ${c.host}:${c.port} — ${c.framesSent} frames sent${c.framesDropped ? `, ${c.framesDropped} dropped` : ''}`
-    : c.state === 'connecting' || c.wanted
-      ? `connecting to ${c.host}:${c.port}…${c.error ? ` (${c.error})` : ''}`
-      : `disconnected${c.error ? ` (${c.error})` : ''}`;
-  $('#connectBtn').textContent = c.state === 'disconnected' && !c.wanted ? 'Connect' : 'Disconnect';
-
-  for (const [id, v] of [['host', s.target.host], ['port', s.target.port]]) {
-    const input = $(`#${id}`);
-    if (document.activeElement !== input && !input.dataset.touched) input.value = v;
-  }
-  $('#autoReconnect').checked = s.target.autoReconnect;
+  renderConnection(s);
 
   for (const b of document.querySelectorAll('#stickMode button')) b.classList.toggle('on', b.dataset.mode === s.stickMode);
   $('#stickHint').textContent = s.stickMode === 'off'
@@ -260,7 +205,6 @@ function render(s) {
 
 buildPanels();
 buildControls();
-for (const id of ['host', 'port']) $(`#${id}`).addEventListener('input', (e) => { e.target.dataset.touched = '1'; });
 // Never leave a held (non-latched) input stuck when the page loses focus
 window.addEventListener('blur', () => {
   if ($('#latch').checked) return;
@@ -268,4 +212,4 @@ window.addEventListener('blur', () => {
     if (!buttons.get(key).el.closest('.card')?.querySelector('.latch input')?.checked) press(key, false);
   }
 });
-connectWs();
+connect(render, () => localPressed.clear());

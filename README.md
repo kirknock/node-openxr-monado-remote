@@ -49,7 +49,9 @@ npm test
 npm pack           # builds kirknock-nodexr-monado-web-remote-<version>.tgz (runs the tests first)
 ```
 
-## Controls
+## Buttons page
+
+`/buttons.html` (**Buttons** in the header) has a hold button for every remote-mndset key binding:
 
 | remote-mndset              | Web page                                          |
 |----------------------------|---------------------------------------------------|
@@ -67,6 +69,22 @@ npm pack           # builds kirknock-nodexr-monado-web-remote-<version>.tgz (run
 - With thumbstick emulation on, HMD Forward/Back/Left/Right drive that controller's thumbstick instead of moving the head.
 - **Latch** (global or per panel) turns buttons into toggles, e.g. to keep a trigger pressed while moving.
 - Everything this page holds is released when the page loses focus or closes.
+
+## Touchpads page
+
+The start page (`/`, **Touchpads** in the header) has drag surfaces instead of buttons, laid out as left
+controller | HMD | right controller, with the controllers mirrored:
+
+- **HMD**: height bar between Up / Down, a *Move X / Z* pad (top = forward), a *Yaw / pitch* pad and a roll bar.
+- **Controllers**: trigger and squeeze bars (hold **On** for a full press, **Lock** keeps the dragged value,
+  and with Lock on **On** toggles between a full press and 0; the trigger clicks above 90%), a spring-back thumbstick with A/B/Menu/Stick buttons, a *Move X / Y* pad (relative
+  to the head) with a Fwd / Back depth bar, a *Yaw / pitch* pad and a roll bar.
+- Each pad and bar has an **REL / ABS** chip. REL works like a joystick: the distance from the centre is the speed,
+  releasing stops. ABS maps the pad onto a range (HMD: ±2 m around the start, height 0.5–2.2 m; controllers: ±0.6 m
+  and 0.9 m deep around the head; yaw ±180°, pitch ±80°) and dragging places the pose; the dot shows where it is.
+  ABS moves are eased (at most 3 m/s) so Monado does not see velocity spikes.
+
+Both pages can be open at once, on any number of devices.
 
 ## Configuration
 
@@ -98,7 +116,7 @@ src/movement.js      per-device movement (port of movement.cpp)
 src/math.js          quaternion / YXZ euler helpers (port of math_helper.cpp)
 src/protocol.js      packet encode/decode
 src/monadoClient.js  TCP client with auto-reconnect
-public/              control page
+public/              control pages: index.html + pads.js (touchpads, start page), buttons.html + app.js, common.js
 tools/mock-monado.js fake remote driver for testing
 test/                node:test unit tests
 ```

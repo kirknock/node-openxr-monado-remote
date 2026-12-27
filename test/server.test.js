@@ -33,9 +33,18 @@ test('malformed URL escapes get 400 instead of crashing', () => withServer(async
 test('junk and prototype-key messages are ignored', () => withServer(async (port, app) => {
   const ws = await wsOpen(port);
   for (const m of ['null', '1', '"x"', JSON.stringify({ type: 'input', target: 'hmd', action: 'toString', pressed: true }),
-    JSON.stringify({ type: 'settings', values: { constructor: 3 } })]) ws.send(m);
+    JSON.stringify({ type: 'settings', values: { constructor: 3 } }),
+    JSON.stringify({ type: 'axis', target: 'hmd', control: 'move', x: 'fast', y: 1 }),
+    JSON.stringify({ type: 'axis', target: 'hmd', control: '__proto__', x: 1, y: 1 }),
+    JSON.stringify({ type: 'pose', target: 'left', values: null }),
+    JSON.stringify({ type: 'pose', target: 'left', values: { x: 'far', yaw: null } }),
+    JSON.stringify({ type: 'analog', hand: 'left', control: 'toString', value: 1 }),
+    JSON.stringify({ type: 'analog', hand: 'left', control: 'trigger', value: 'max' })]) ws.send(m);
   await new Promise((r) => setTimeout(r, 100)); // let a few simulation ticks run
   assert.equal(Object.hasOwn(app.config.movement, 'constructor'), false);
+  const st = await new Promise((resolve) => ws.once('message', (raw) => resolve(JSON.parse(raw.toString()))));
+  assert.equal(st.left.trigger, 0);
+  assert.deepEqual(st.rel.left.position, { x: -0.3, y: -0.3, z: -0.4 });
   assert.equal((await fetch(`http://127.0.0.1:${port}/`)).status, 200);
   ws.close();
 }));
@@ -51,3 +60,12 @@ test('listens on IPv4 and IPv6 when no host is given', () => withServer(async (p
   assert.equal((await fetch(`http://127.0.0.1:${port}/`)).status, 200);
   if (address === '::') assert.equal((await fetch(`http://[::1]:${port}/`)).status, 200);
 }, ''));
+
+test('the touchpad page is the start page, old /pads.html links redirect to it', () => withServer(async (port) => {
+  const start = await (await fetch(`http://127.0.0.1:${port}/`)).text();
+  assert.match(start, /src="pads.js"/);
+  assert.match(await (await fetch(`http://127.0.0.1:${port}/buttons.html`)).text(), /src="app.js"/);
+  const old = await fetch(`http://127.0.0.1:${port}/pads.html?x=1`, { redirect: 'manual' });
+  assert.equal(old.status, 301);
+  assert.equal(old.headers.get('location'), '/?x=1');
+}));

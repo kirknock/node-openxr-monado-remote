@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { loadConfig, saveSettings } from './config.js';
 import { MonadoClient } from './monadoClient.js';
-import { Simulator, TARGETS, HANDS, BUTTONS, STICK_MODES } from './simulator.js';
+import { Simulator, TARGETS, HANDS, BUTTONS, STICK_MODES, ANALOG_BUTTONS, ABS_RANGES } from './simulator.js';
 import { ACTIONS } from './movement.js';
 
 const PUBLIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -41,6 +41,11 @@ export function startServer(options = {}) {
 
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
+    if (url.pathname === '/pads.html') {
+      // the touchpad page used to live here before it became the start page
+      res.writeHead(301, { Location: `/${url.search}` }).end();
+      return;
+    }
     let rel;
     try {
       rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname).replace(/^\/+/, '');
@@ -78,6 +83,7 @@ export function startServer(options = {}) {
       target: { host: config.monado.host, port: config.monado.port, autoReconnect: client.autoReconnect },
       movement: config.movement,
       clients: wss.clients.size,
+      absRanges: ABS_RANGES,
       ...sim.snapshot(),
     };
   }
@@ -103,6 +109,23 @@ export function startServer(options = {}) {
       case 'button':
         if (HANDS.includes(msg.hand) && BUTTONS.includes(msg.button)) sim.setButton(id, msg.hand, msg.button, !!msg.pressed);
         break;
+      // touchpad page: sent up to once per animation frame, the periodic broadcast carries the result
+      case 'axis': {
+        const x = unit(msg.x);
+        const y = unit(msg.y);
+        if (TARGETS.includes(msg.target) && x !== null && y !== null) sim.setAxis(id, msg.target, msg.control, x, y);
+        return;
+      }
+      case 'pose':
+        if (TARGETS.includes(msg.target) && msg.values && typeof msg.values === 'object') sim.setPose(msg.target, msg.values);
+        return;
+      case 'analog': {
+        const v = unit(msg.value);
+        if (HANDS.includes(msg.hand) && ANALOG_BUTTONS.includes(msg.control) && v !== null) {
+          sim.setAnalogButton(id, msg.hand, msg.control, Math.max(0, v));
+        }
+        return;
+      }
       case 'releaseAll':
         sim.releaseClient(id);
         break;
@@ -124,7 +147,7 @@ export function startServer(options = {}) {
         client.disconnect();
         break;
       case 'reset':
-        sim.reset();
+        sim.reset(TARGETS.includes(msg.target) ? msg.target : undefined);
         break;
       case 'settings': {
         for (const [k, v] of Object.entries(msg.values || {})) {
@@ -200,6 +223,11 @@ function pageAddresses(bound) {
     // link-local IPv6 needs a zone id in the URL, skip it
     .filter((a) => a && (a.family === 'IPv4' || (bound === '::' && !a.address.startsWith('fe80:'))))
     .map((a) => a.address);
+}
+
+/** A number clamped to [-1, 1] (missing counts as 0), or null when it is not a finite number. */
+function unit(v = 0) {
+  return typeof v === 'number' && Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : null;
 }
 
 /** True when a browser Origin header names the host the request was sent to. */

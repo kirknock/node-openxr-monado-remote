@@ -3,12 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-  <title>Monado Web Remote</title>
+  <title>Monado Web Remote — Touchpads</title>
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="pads-page">
 <header class="bar">
   <h1>Monado Web Remote</h1>
+  <nav class="nav"><a class="on" href="./">Touchpads</a><a href="buttons.html">Buttons</a></nav>
   <div class="conn">
     <span id="led" class="led" title="Connection state"></span>
     <span id="connText">disconnected</span>
@@ -18,37 +19,22 @@
     <button id="connectBtn" class="primary">Connect</button>
   </div>
   <div id="wsWarn" class="warn" hidden>Lost connection to the Node server — reconnecting…</div>
+  <div id="stallWarn" class="warn" hidden>
+    Monado accepted the connection but isn't reading the frames, so the app won't see these controls. Its remote
+    driver serves one client at a time: close any other remote client (another web remote or controller), then
+    press Disconnect and Connect.
+  </div>
 </header>
 
-<section class="bar sub">
-  <div class="group">
-    <span class="label">Thumbstick emulation <small>(Tab)</small>:</span>
-    <div class="seg" id="stickMode">
-      <button data-mode="off">Off — HMD moves</button>
-      <button data-mode="left">Left stick</button>
-      <button data-mode="right">Right stick</button>
-    </div>
-  </div>
-  <div class="group">
-    <label class="check"><input id="latch" type="checkbox"> Latch mode (click toggles a button on/off)</label>
-    <button id="releaseAll">Release all</button>
-    <button id="resetBtn">Reset poses</button>
-  </div>
-  <p id="stickHint" class="hint"></p>
-</section>
+<main id="cols" class="tp-cols"></main>
 
-<main id="panels" class="panels"></main>
+<details class="hint tp-help">
+  <summary>How the touchpads work</summary>
+  Drag a pad or bar. REL: distance from the centre sets the speed, release stops. ABS: the pad is a map of the pose,
+  drag to place it (the chip in each corner switches). Trigger / squeeze: drag the bar, hold On for full press,
+  Lock keeps the value after release. With Lock on, On toggles between full press and 0; Lock again releases.
+</details>
 
-<section class="card settings">
-  <h2>Settings</h2>
-  <div id="sliders" class="sliders"></div>
-</section>
-
-<footer class="hint">
-  Hold a button to move — release to stop. Movement buttons on the HMD panel map to remote-mndset keys with no modifier,
-  the Left/Right controller panels map to LShift / LAlt. Multi-touch is supported.
-</footer>
-
-<script type="module" src="app.js"></script>
+<script type="module" src="pads.js"></script>
 </body>
 </html>

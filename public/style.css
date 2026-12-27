@@ -61,6 +61,7 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .led { width: 12px; height: 12px; border-radius: 50%; background: var(--err); display: inline-block; }
 .led.connecting { background: var(--warn); }
 .led.connected { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+.led.stalled { background: var(--warn); }
 .warn { color: var(--err); width: 100%; }
 .hint { color: var(--muted); margin: 0; width: 100%; }
 .seg { display: inline-flex; }
@@ -102,3 +103,129 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .sliders input[type=range] { grid-column: 1 / -1; width: 100%; padding: 0; }
 .sliders output { text-align: right; font-variant-numeric: tabular-nums; }
 footer { margin-top: 12px; }
+
+.nav { display: inline-flex; gap: 4px; margin-right: 8px; }
+.nav a { color: var(--accent); text-decoration: none; padding: 4px 10px; border-radius: 8px; border: 1px solid transparent; }
+.nav a.on { color: var(--text); border-color: var(--border); background: var(--card); }
+
+/* ---------------------------------------------------------------- Touchpad page */
+/* The page fills the viewport exactly (no scrolling on a 1920x1080 screen in landscape or portrait):
+   pads and bars stretch into whatever height is left. Narrow screens (phones) scroll instead, see the end. */
+/* min-height, not height: a screen too small for the controls' minimum sizes scrolls instead of overlapping */
+body.pads-page { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; padding: 8px 12px; }
+.pads-page .bar { margin-bottom: 8px; }
+.tp-cols { flex: 1 1 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.tp-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
+.tp-col h2 { margin: 0; }
+.tp-col .readout { font-size: 11px; line-height: 1.4; flex: 0 0 auto; }
+/* rows sharing the column height: controls on top, then the move and rotate pads */
+.tp-top { flex: 3 1 0; } /* never shorter than its controls (min-height auto), the pads give way instead */
+.tp-top { --analog-w: 58px; }
+/* explicit width: Firefox sizes this nested row narrower than its two stacks plus the gap */
+.tp-top > .tp-row { flex: 0 0 auto; width: calc(2 * var(--analog-w) + 8px); }
+.tp-grow { flex: 4 1 0; min-height: 90px; }
+.tp-pads { flex: 8 1 0; display: flex; flex-direction: column; gap: 8px; } /* min-height auto: pads keep 90px */
+.tp-pads > .tp-grow { flex: 1 1 0; }
+/* wide landscape columns: move and rotate pads side by side, which leaves the top controls more height */
+@media (orientation: landscape) and (min-width: 1200px) {
+  .tp-top { flex: 1 1 0; }
+  .tp-pads { flex: 1.4 1 0; flex-direction: row; }
+  .mirror .tp-pads { flex-direction: row-reverse; }
+  .tp-pads .tp-spacer { display: none; }
+}
+.tp-help { margin-top: 6px; font-size: 12px; }
+.tp-help summary { cursor: pointer; }
+.tp-row { display: flex; gap: 8px; align-items: stretch; min-width: 0; }
+.mirror .tp-row { flex-direction: row-reverse; }
+.tp-stack { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.tp-btn { flex: 1; min-height: 36px; padding: 4px 6px; }
+.tp-btn.active, .tp-btn.latched { background: var(--active); border-color: var(--active); color: #000; }
+.tp-btn.locked { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.tp-cap { font-size: 12px; color: var(--muted); text-align: center; }
+
+.tp-surface {
+  position: relative;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background: var(--btn);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: crosshair;
+}
+.tp-surface.dragging { border-color: var(--active); }
+.tp-dot {
+  position: absolute;
+  left: var(--x, 50%);
+  top: var(--y, 50%);
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  background: var(--active);
+  pointer-events: none;
+}
+.tp-label { position: absolute; left: 8px; top: 6px; font-size: 12px; color: var(--muted); pointer-events: none; }
+.tp-chip {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  padding: 0 6px;
+  font-size: 11px;
+  border-radius: 6px;
+  touch-action: manipulation;
+}
+.tp-chip.abs { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+
+/* zero lines: pads get a crosshair, bars a centre line */
+.tp-pad::before, .tp-pad::after, .tp-stick::before, .tp-stick::after, .tp-vbar::after, .tp-hbar::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  border: 0 dashed var(--border);
+}
+.tp-pad::before, .tp-stick::before, .tp-hbar::after { left: 50%; top: 0; bottom: 0; border-left-width: 1px; }
+.tp-pad::after, .tp-stick::after, .tp-vbar::after { top: 50%; left: 0; right: 0; border-top-width: 1px; }
+
+.tp-pad { flex: 1; min-width: 0; min-height: 0; }
+.tp-stickwrap { flex: 1; min-height: 0; container-type: size; display: grid; place-items: center; }
+.tp-stick { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); border-radius: 50%; }
+.tp-vbar { flex: 1; min-height: 40px; }
+.tp-vbar .tp-dot { left: 3px; right: 3px; width: auto; height: 6px; margin: -3px 0 0; border-radius: 3px; }
+.tp-hbar { flex: 1; height: 36px; }
+.tp-hbar .tp-dot { top: 3px; bottom: 3px; width: 6px; height: auto; margin: 0 0 0 -3px; border-radius: 3px; }
+.tp-hbar .tp-label { top: 50%; transform: translateY(-50%); }
+
+.tp-vgroup { flex: 0 0 52px; display: flex; flex-direction: column; gap: 6px; }
+.tp-vgroup .tp-btn { flex: 0 0 auto; }
+.tp-roll { display: flex; gap: 6px; align-items: center; }
+.tp-roll .tp-btn { flex: 0 0 40px; }
+.tp-stickbox { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.tp-stickbox .tp-btn { min-width: 0; padding: 4px 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+.tp-analog { flex: 0 0 var(--analog-w); width: var(--analog-w); display: flex; flex-direction: column; gap: 6px; }
+.tp-analog .tp-cap { white-space: nowrap; }
+.tp-analog .tp-btn { flex: 0 0 auto; }
+.tp-abar { flex: 1; min-height: 60px; cursor: ns-resize; }
+.tp-fill {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  bottom: 3px;
+  height: calc((100% - 6px) * var(--v, 0));
+  border-radius: 7px;
+  background: var(--active);
+  pointer-events: none;
+}
+.tp-threshold { position: absolute; left: 0; right: 0; bottom: 90%; border-top: 1px dashed var(--text); pointer-events: none; }
+
+/* phones: natural height, one column at a time with sideways scrolling */
+@media (max-width: 700px) {
+  body.pads-page { min-height: 0; display: block; }
+  .tp-cols { grid-template-columns: repeat(3, minmax(300px, 1fr)); overflow-x: auto; scroll-snap-type: x mandatory; }
+  .tp-col { scroll-snap-align: start; }
+  .tp-top { flex: 0 0 auto; height: 240px; }
+  .tp-pads { flex: 0 0 auto; }
+  .tp-grow, .tp-pads > .tp-grow { flex: 0 0 auto; height: 260px; }
+  .hmd .tp-grow { height: 540px; } /* two pads stacked */
+}
