@@ -24,7 +24,7 @@ Open the page, check host/port (default `127.0.0.1:4242`), press **Connect**, st
 
 ```
 nodexr-monado-web-remote [options]
-  -H, --host <addr>        address for the web page        (default 0.0.0.0, env HTTP_HOST)
+  -H, --host <addr>        address for the web page        (default all interfaces, env HTTP_HOST)
   -p, --port <n>           port for the web page           (default 8080, env HTTP_PORT)
   -m, --monado-host <addr> monado-service address          (env MONADO_HOST)
   -P, --monado-port <n>    monado remote driver port       (env MONADO_PORT)
@@ -75,9 +75,9 @@ auto-reconnect, speeds) are saved per user to `~/.config/nodexr-monado-web-remot
 (`$XDG_CONFIG_HOME/...` if set, `%APPDATA%\nodexr-monado-web-remote\settings.json` on Windows), or to the file
 given with `--settings` / `SETTINGS_FILE`. CLI options override environment variables, which override both files.
 
-The web page listens on all interfaces (`0.0.0.0`) by default so a phone/tablet on your LAN can be used as the
-controller — anyone who can reach the port can drive your headset. Use `--host 127.0.0.1` to restrict it to this
-machine.
+The web page listens on all interfaces by default, IPv4 and IPv6 (`::`, or `0.0.0.0` when IPv6 is not available),
+so a phone/tablet on your LAN can be used as the controller — anyone who can reach the port can drive your headset.
+Use `--host 127.0.0.1` to restrict it to this machine, or `--host 0.0.0.0` for IPv4 only.
 
 `monado.header` is the 8-byte protocol tag (`mndrmt3`, used by Monado since commit e4931a46). Change it in
 `config/default.json` if your Monado build expects a different version.

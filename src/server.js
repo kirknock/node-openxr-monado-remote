@@ -166,12 +166,10 @@ export function startServer(options = {}) {
 
   const ready = new Promise((resolve, reject) => {
     server.once('error', reject);
-    server.listen(config.http.port, config.http.host, () => {
-      const { host, port } = config.http;
-      const addrs = host === '0.0.0.0'
-        ? Object.values(os.networkInterfaces()).flat().filter((a) => a && a.family === 'IPv4').map((a) => a.address)
-        : [host];
-      for (const a of addrs) console.log(`Control page: http://${a}:${port}/`);
+    // no host = every interface: dual-stack "::" when IPv6 is available, "0.0.0.0" otherwise
+    server.listen(config.http.port, config.http.host || undefined, () => {
+      const { address, port } = /** @type {import('node:net').AddressInfo} */ (server.address());
+      for (const a of pageAddresses(address)) console.log(`Control page: http://${a.includes(':') ? `[${a}]` : a}:${port}/`);
       console.log(`Monado target: ${config.monado.host}:${config.monado.port} (header "${config.monado.header}")`);
       console.log(`Settings file: ${config.settingsFile}`);
       if (config.monado.autoConnect) client.connect(config.monado.host, config.monado.port);
@@ -193,6 +191,15 @@ export function startServer(options = {}) {
   }
 
   return { config, server, ready, close };
+}
+
+/** Addresses to print for the bound address: every interface address when bound to a wildcard. */
+function pageAddresses(bound) {
+  if (bound !== '0.0.0.0' && bound !== '::') return [bound];
+  return Object.values(os.networkInterfaces()).flat()
+    // link-local IPv6 needs a zone id in the URL, skip it
+    .filter((a) => a && (a.family === 'IPv4' || (bound === '::' && !a.address.startsWith('fe80:'))))
+    .map((a) => a.address);
 }
 
 /** True when a browser Origin header names the host the request was sent to. */

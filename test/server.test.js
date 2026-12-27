@@ -6,9 +6,9 @@ import path from 'node:path';
 import { WebSocket } from 'ws';
 import { startServer } from '../src/server.js';
 
-async function withServer(fn) {
+async function withServer(fn, httpHost = '127.0.0.1') {
   const settingsFile = path.join(os.tmpdir(), `nmwr-test-${process.pid}.json`);
-  const app = startServer({ httpHost: '127.0.0.1', httpPort: 0, settingsFile });
+  const app = startServer({ httpHost, httpPort: 0, settingsFile });
   await app.ready;
   try {
     await fn(app.server.address().port, app);
@@ -44,3 +44,10 @@ test('WebSocket from a foreign origin is rejected', () => withServer(async (port
   await assert.rejects(wsOpen(port, { Origin: 'http://evil.example' }));
   (await wsOpen(port, { Origin: `http://127.0.0.1:${port}` })).close();
 }));
+
+test('listens on IPv4 and IPv6 when no host is given', () => withServer(async (port, app) => {
+  const { address } = app.server.address();
+  assert.ok(address === '::' || address === '0.0.0.0', address);
+  assert.equal((await fetch(`http://127.0.0.1:${port}/`)).status, 200);
+  if (address === '::') assert.equal((await fetch(`http://[::1]:${port}/`)).status, 200);
+}, ''));

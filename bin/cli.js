@@ -11,7 +11,7 @@ ${PACKAGE_JSON.description}
 Usage: ${APP_NAME} [options]
 
 Options:
-  -H, --host <addr>        address for the web page        (default 0.0.0.0, env HTTP_HOST)
+  -H, --host <addr>        address for the web page        (default all interfaces, env HTTP_HOST)
   -p, --port <n>           port for the web page           (default 8080, env HTTP_PORT)
   -m, --monado-host <addr> monado-service address          (env MONADO_HOST)
   -P, --monado-port <n>    monado remote driver port       (env MONADO_PORT)
